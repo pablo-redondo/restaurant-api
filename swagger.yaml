@@ -404,7 +404,7 @@ paths:
                   reservation:
                     $ref: "#/components/schemas/Reservation"
         "400":
-          description: Capacidad insuficiente
+          description: Capacidad insuficiente, restaurante cerrado en esa fecha u hora, u hora ya pasada
           content:
             application/json:
               schema:

@@ -12,9 +12,19 @@ const adminToken = makeToken(99, 'admin')
 
 const fakeTable = { id: 1, number: 1, capacity: 4, location: 'interior', is_active: true }
 const fakeReservation = {
-  id: 1, user_id: 1, table_id: 1, date: '2026-07-15', time: '20:00',
+  id: 1, user_id: 1, table_id: 1, date: '2026-07-15', time: '21:00',
   guests: 2, status: 'pending', notes: null, created_at: new Date(),
 }
+
+// Solo se congela la fecha: las reservas de los tests tienen que ser futuras.
+beforeAll(() => {
+  jest.useFakeTimers({
+    now: new Date('2026-07-01T10:00:00Z'),
+    doNotFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'setImmediate',
+      'clearImmediate', 'queueMicrotask', 'nextTick', 'performance', 'hrtime'],
+  })
+})
+afterAll(() => { jest.useRealTimers() })
 
 describe('POST /api/reservations', () => {
   it('crea una reserva válida', async () => {
@@ -26,7 +36,7 @@ describe('POST /api/reservations', () => {
     const res = await request(app)
       .post('/api/reservations')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ table_id: 1, date: '2026-07-15', time: '20:00', guests: 2 })
+      .send({ table_id: 1, date: '2026-07-15', time: '21:00', guests: 2 })
 
     expect(res.status).toBe(201)
     expect(res.body.reservation.table_id).toBe(1)
@@ -38,7 +48,7 @@ describe('POST /api/reservations', () => {
     const res = await request(app)
       .post('/api/reservations')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ table_id: 1, date: '2026-07-15', time: '20:00', guests: 10 })
+      .send({ table_id: 1, date: '2026-07-15', time: '21:00', guests: 10 })
 
     expect(res.status).toBe(400)
     expect(res.body.error).toMatch(/capacidad/)
@@ -50,7 +60,7 @@ describe('POST /api/reservations', () => {
     const res = await request(app)
       .post('/api/reservations')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ table_id: 999, date: '2026-07-15', time: '20:00', guests: 2 })
+      .send({ table_id: 999, date: '2026-07-15', time: '21:00', guests: 2 })
 
     expect(res.status).toBe(404)
   })
@@ -63,9 +73,24 @@ describe('POST /api/reservations', () => {
     const res = await request(app)
       .post('/api/reservations')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ table_id: 1, date: '2026-07-15', time: '20:00', guests: 2 })
+      .send({ table_id: 1, date: '2026-07-15', time: '21:00', guests: 2 })
 
     expect(res.status).toBe(409)
+  })
+
+  it.each([
+    ['un lunes', '2026-07-13', '21:00', /cerrado ese día/],
+    ['fuera del horario', '2026-07-15', '20:00', /cerrado a esa hora/],
+    ['en el pasado', '2026-06-30', '21:00', /ya ha pasado/],
+  ])('devuelve 400 sin tocar la base de datos si se pide %s', async (_caso, date, time, error) => {
+    const res = await request(app)
+      .post('/api/reservations')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ table_id: 1, date, time, guests: 2 })
+
+    expect(res.status).toBe(400)
+    expect(res.body.error).toMatch(error)
+    expect(mockQuery).not.toHaveBeenCalled()
   })
 
   it('devuelve 422 con datos inválidos', async () => {
@@ -80,7 +105,7 @@ describe('POST /api/reservations', () => {
   it('devuelve 401 sin token', async () => {
     const res = await request(app)
       .post('/api/reservations')
-      .send({ table_id: 1, date: '2026-07-15', time: '20:00', guests: 2 })
+      .send({ table_id: 1, date: '2026-07-15', time: '21:00', guests: 2 })
 
     expect(res.status).toBe(401)
   })
