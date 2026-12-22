@@ -28,9 +28,13 @@ CREATE TABLE reservations (
   guests INTEGER NOT NULL,
   status reservation_status DEFAULT 'pending',
   notes TEXT,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT no_overlap UNIQUE (table_id, date, time)
+  created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Una mesa no puede tener dos reservas activas a la misma hora. Las canceladas no cuentan.
+CREATE UNIQUE INDEX reservas_activas_por_mesa
+  ON reservations (table_id, date, time)
+  WHERE status <> 'cancelled';
 
 CREATE TABLE reviews (
   id SERIAL PRIMARY KEY,
@@ -54,7 +58,4 @@ INSERT INTO tables (number, capacity, location) VALUES
   (9, 6, 'terraza'),
   (10, 8, 'terraza');
 
--- Seed: usuario admin
-INSERT INTO users (name, email, password, role) VALUES
-  ('Admin', 'admin@restaurant.com', '$2a$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'admin');
--- password: password
+-- La cuenta de administrador se crea aparte: npm run create-admin
