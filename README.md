@@ -58,6 +58,7 @@ created_at                                guests                    created_at
 
 - `reservations.status`: `pending` → `confirmed` → `cancelled`.
 - La restricción `UNIQUE(table_id, date, time)` evita reservas duplicadas de la misma mesa en el mismo turno a nivel de base de datos, además de la comprobación de disponibilidad en la capa de aplicación.
+- Solo se puede reservar en horario de apertura y en el futuro (hora de Madrid). El horario está en [`src/utils/horario.ts`](./src/utils/horario.ts) y debe coincidir con `src/lib/horario.ts` de restaurant-web.
 - Una reseña solo puede crearse sobre una reserva propia y **confirmada**, y como máximo una por reserva (`reservation_id` es `UNIQUE`).
 
 Esquema completo en [`src/db/schema.sql`](./src/db/schema.sql).
@@ -86,7 +87,7 @@ Base URL: `/api`. Los endpoints marcados con 🔒 requieren `Authorization: Bear
 
 | Método | Ruta | Descripción | Body / Query | Respuesta |
 |---|---|---|---|---|
-| POST 🔒 | `/reservations` | Crea una reserva (valida capacidad y disponibilidad) | `{ table_id, date, time, guests, notes? }` | `201 { reservation }` |
+| POST 🔒 | `/reservations` | Crea una reserva (valida horario de apertura, capacidad y disponibilidad) | `{ table_id, date, time, guests, notes? }` | `201 { reservation }` |
 | GET 🔒 | `/reservations/me` | Reservas del usuario autenticado | Query: `page?, limit?, status?` | `200 { reservations[], page }` |
 | GET 🔒 | `/reservations/:id` | Detalle de una reserva (propia, o cualquiera si admin) | — | `200 { reservation }` |
 | PATCH 🔒 | `/reservations/:id` | Cambia estado / notas (propia, o cualquiera si admin) | `{ status?, notes? }` | `200 { reservation }` |

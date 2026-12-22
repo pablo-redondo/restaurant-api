@@ -1,10 +1,17 @@
 import { Response } from 'express'
 import pool from '../db/pool.js'
 import { AuthRequest } from '../types/index.js'
+import { motivoNoReservable } from '../utils/horario.js'
 
 export async function createReservation(req: AuthRequest, res: Response): Promise<void> {
   const { table_id, date, time, guests, notes } = req.body
   const user_id = req.user!.id
+
+  const motivo = motivoNoReservable(date, time)
+  if (motivo) {
+    res.status(400).json({ error: motivo })
+    return
+  }
 
   // Check table capacity
   const table = await pool.query('SELECT * FROM tables WHERE id = $1 AND is_active = true', [table_id])
