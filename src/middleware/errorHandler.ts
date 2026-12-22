@@ -21,7 +21,9 @@ export function errorHandler(err: Error, _req: Request, res: Response, _next: Ne
 
   // PostgreSQL: unique violation
   if ((err as any).code === '23505') {
-    res.status(409).json({ error: 'Registro duplicado' })
+    // Dos peticiones a la vez pasan las dos la comprobación previa; la segunda se queda aquí.
+    const mesaOcupada = (err as any).constraint === 'reservas_activas_por_mesa'
+    res.status(409).json({ error: mesaOcupada ? 'La mesa ya está reservada en ese horario' : 'Registro duplicado' })
     return
   }
 

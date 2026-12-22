@@ -25,7 +25,7 @@ API REST para la gestión de reservas de un restaurante: autenticación de usuar
 | Validación | `express-validator` |
 | Seguridad | `helmet`, `cors`, `express-rate-limit` |
 | Documentación | OpenAPI 3.0 (`swagger-ui-express`) |
-| Testing | Jest + Supertest (mocks de base de datos, sin dependencias externas) |
+| Testing | Jest + Supertest, con la base de datos simulada y también contra un PostgreSQL real |
 | CI/CD | GitHub Actions (lint + typecheck + tests en cada push/PR) |
 | Contenedores | Docker multi-stage + Docker Compose (API + PostgreSQL) |
 
@@ -54,14 +54,15 @@ created_at                                guests                    created_at
                                            notes                     
                                            created_at                
                                            UNIQUE(table_id, date, time)
+                                             si no está cancelada
 ```
 
-- `reservations.status`: `pending` → `confirmed` → `cancelled`.
-- La restricción `UNIQUE(table_id, date, time)` evita reservas duplicadas de la misma mesa en el mismo turno a nivel de base de datos, además de la comprobación de disponibilidad en la capa de aplicación.
+- `reservations.status`: `pending` → `confirmed` → `cancelled`. Un cliente solo puede cancelar la suya; confirmar es cosa de un administrador.
+- Un índice único parcial sobre `(table_id, date, time)` impide que dos reservas activas compartan mesa y hora, aunque las dos peticiones lleguen a la vez y pasen la comprobación previa. Las canceladas no cuentan, así que la mesa vuelve a quedar libre.
 - Solo se puede reservar en horario de apertura y en el futuro (hora de Madrid). El horario está en [`src/utils/horario.ts`](./src/utils/horario.ts) y debe coincidir con `src/lib/horario.ts` de restaurant-web.
 - Una reseña solo puede crearse sobre una reserva propia y **confirmada**, y como máximo una por reserva (`reservation_id` es `UNIQUE`).
 
-Esquema completo en [`src/db/schema.sql`](./src/db/schema.sql).
+Esquema completo en [`src/db/schema.sql`](./src/db/schema.sql). Los cambios sobre una base de datos que ya existe van en [`src/db/migrations`](./src/db/migrations) y se aplican con `npm run migrate`. En Fly.io se lanzan antes de publicar cada versión: si una falla, sigue la anterior.
 
 ## Endpoints
 
@@ -154,16 +155,28 @@ Otros scripts:
 npm run build      # compila TypeScript a dist/
 npm start           # ejecuta el build compilado
 npm run lint        # ESLint sobre src/
+npm run migrate     # aplica las migraciones pendientes
+```
+
+### Cuenta de administrador
+
+No viene ninguna de serie. Se crea con este comando, que también sirve para cambiarle la
+contraseña:
+
+```bash
+ADMIN_EMAIL=admin@ejemplo.com ADMIN_PASSWORD='una-contraseña-larga' npm run create-admin
 ```
 
 ## Testing
 
 ```bash
-npm test               # suite completa (Jest + Supertest)
-npm run test:coverage  # con reporte de cobertura
+npm test                  # con la base de datos simulada
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/restaurant_test \
+  npm run test:integration  # contra PostgreSQL. Borra los datos: el nombre tiene que acabar en _test
+npm run test:coverage     # con reporte de cobertura
 ```
 
-La suite usa un mock del pool de PostgreSQL (sin base de datos real), y se centra en la **lógica de negocio** más que en CRUDs triviales:
+La suite principal usa un mock del pool de PostgreSQL y se centra en la **lógica de negocio** más que en CRUDs triviales:
 
 - Validación de capacidad de mesa al crear una reserva.
 - Detección de conflictos de disponibilidad (doble reserva en la misma mesa/fecha/hora).
@@ -171,7 +184,9 @@ La suite usa un mock del pool de PostgreSQL (sin base de datos real), y se centr
 - Reglas de reseñas: solo sobre reservas propias confirmadas, sin duplicados.
 - Validación de entrada (formatos de fecha/hora, rangos, campos requeridos).
 
-CI (`.github/workflows/ci.yml`) ejecuta `lint`, `build` (typecheck) y `test` en cada push y pull request.
+La de integración prueba lo que solo puede garantizar la base de datos: que de ocho reservas simultáneas de la misma mesa entra una, y que una mesa cancelada se puede volver a reservar.
+
+CI (`.github/workflows/ci.yml`) ejecuta `lint`, `build` (typecheck) y las dos suites en cada push y pull request.
 
 ## Documentación OpenAPI
 

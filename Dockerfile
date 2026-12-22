@@ -20,6 +20,7 @@ RUN npm ci --omit=dev
 COPY --from=build /app/dist ./dist
 COPY swagger.yaml ./swagger.yaml
 COPY src/db/schema.sql ./src/db/schema.sql
+COPY src/db/migrations ./src/db/migrations
 
 EXPOSE 3000
 
