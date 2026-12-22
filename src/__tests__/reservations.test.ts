@@ -198,6 +198,36 @@ describe('PATCH /api/reservations/:id', () => {
     expect(res.status).toBe(403)
   })
 
+  it.each([
+    ['confirmar', 'pending', 'confirmed'],
+    ['reactivar', 'cancelled', 'pending'],
+    ['confirmar una cancelada', 'cancelled', 'confirmed'],
+  ])('devuelve 403 si un customer intenta %s su propia reserva', async (_accion, actual, nuevo) => {
+    mockQuery.mockClear()
+    mockQuery.mockResolvedValueOnce({ rows: [{ ...fakeReservation, user_id: 1, status: actual }], rowCount: 1 })
+
+    const res = await request(app)
+      .patch('/api/reservations/1')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ status: nuevo })
+
+    expect(res.status).toBe(403)
+    expect(mockQuery).toHaveBeenCalledTimes(1) // no llega al UPDATE
+  })
+
+  it('customer puede cambiar las notas sin tocar el estado', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...fakeReservation, user_id: 1 }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ ...fakeReservation, notes: 'Trona, por favor' }] })
+
+    const res = await request(app)
+      .patch('/api/reservations/1')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ notes: 'Trona, por favor' })
+
+    expect(res.status).toBe(200)
+  })
+
   it('devuelve 422 con estado inválido', async () => {
     const res = await request(app)
       .patch('/api/reservations/1')

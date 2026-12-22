@@ -111,6 +111,12 @@ export async function updateReservation(req: AuthRequest, res: Response): Promis
     return
   }
 
+  // Confirmar o reactivar una reserva es cosa del restaurante: el cliente solo puede cancelar.
+  if (!isAdmin && status !== undefined && status !== 'cancelled') {
+    res.status(403).json({ error: 'Solo el restaurante puede cambiar la reserva a ese estado' })
+    return
+  }
+
   const result = await pool.query(
     'UPDATE reservations SET status = COALESCE($1, status), notes = COALESCE($2, notes) WHERE id = $3 RETURNING *',
     [status, notes, id]

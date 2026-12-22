@@ -90,7 +90,7 @@ Base URL: `/api`. Los endpoints marcados con 🔒 requieren `Authorization: Bear
 | POST 🔒 | `/reservations` | Crea una reserva (valida horario de apertura, capacidad y disponibilidad) | `{ table_id, date, time, guests, notes? }` | `201 { reservation }` |
 | GET 🔒 | `/reservations/me` | Reservas del usuario autenticado | Query: `page?, limit?, status?` | `200 { reservations[], page }` |
 | GET 🔒 | `/reservations/:id` | Detalle de una reserva (propia, o cualquiera si admin) | — | `200 { reservation }` |
-| PATCH 🔒 | `/reservations/:id` | Cambia estado / notas (propia, o cualquiera si admin) | `{ status?, notes? }` | `200 { reservation }` |
+| PATCH 🔒 | `/reservations/:id` | Cambia estado / notas. El cliente solo la suya y solo puede cancelarla; el admin, cualquiera | `{ status?, notes? }` | `200 { reservation }` |
 | GET 🔒👑 | `/reservations` | Lista todas las reservas | Query: `page?, limit?, date?, status?` | `200 { reservations[], page }` |
 
 ### Reseñas
