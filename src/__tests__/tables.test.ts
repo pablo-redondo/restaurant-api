@@ -1,3 +1,4 @@
+import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import app from '../index'
 import pool from '../db/pool'
@@ -42,6 +43,60 @@ describe('GET /api/tables', () => {
       .query({ location: 'azotea', guests: -1 })
 
     expect(res.status).toBe(422)
+  })
+})
+
+describe('GET /api/tables?includeInactive=true', () => {
+  const inactiva = { id: 3, number: 3, capacity: 6, location: 'interior', is_active: false }
+
+  // El pool simulado hace caso al filtro de la consulta: así se comprueba qué
+  // mesas salen, y no solo que la ruta responda.
+  beforeEach(() => {
+    mockQuery.mockImplementation(async (sql: string) => {
+      const rows = [...fakeTables, inactiva].filter((t) => t.is_active || !sql.includes('is_active = true'))
+      return { rows, rowCount: rows.length }
+    })
+  })
+
+  const pedir = (query: Record<string, string>, token?: string) => {
+    const req = request(app).get('/api/tables').query(query)
+    return token ? req.set('Authorization', `Bearer ${token}`) : req
+  }
+  const ids = (res: request.Response) => res.body.tables.map((t: { id: number }) => t.id)
+
+  it('el administrador recibe también las inactivas', async () => {
+    const res = await pedir({ includeInactive: 'true' }, adminToken)
+
+    expect(res.status).toBe(200)
+    expect(ids(res)).toEqual([1, 2, 3])
+    expect(res.body.total).toBe(3)
+  })
+
+  it.each([
+    ['un cliente', customerToken],
+    ['un visitante sin sesión', undefined],
+    ['un token inválido', 'no-es-un-token'],
+    ['un administrador con el token caducado', jwt.sign({ id: 1, role: 'admin' }, process.env.JWT_SECRET!, { expiresIn: -1 })],
+    ['un token de administrador firmado con otra clave', jwt.sign({ id: 1, role: 'admin' }, 'otra-clave')],
+  ])('%s recibe solo las activas', async (_quien, token) => {
+    const res = await pedir({ includeInactive: 'true' }, token)
+
+    expect(res.status).toBe(200)
+    expect(ids(res)).toEqual([1, 2])
+    expect(res.body.total).toBe(2)
+  })
+
+  it.each([{}, { includeInactive: 'false' }])('el administrador recibe solo las activas si no las pide (%j)', async (query) => {
+    const res = await pedir(query as Record<string, string>, adminToken)
+
+    expect(ids(res)).toEqual([1, 2])
+  })
+
+  it('al consultar disponibilidad no salen inactivas ni para el administrador', async () => {
+    const res = await pedir({ includeInactive: 'true', date: '2026-07-15', time: '21:00' }, adminToken)
+
+    expect(res.status).toBe(200)
+    expect(ids(res)).toEqual([1, 2])
   })
 })
 

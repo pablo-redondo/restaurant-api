@@ -1,11 +1,15 @@
-import { Request, Response } from 'express'
+import { Response } from 'express'
 import pool from '../db/pool.js'
 import { AuthRequest } from '../types/index.js'
 
-export async function getTables(req: Request, res: Response): Promise<void> {
-  const { date, time, guests, location } = req.query
+export async function getTables(req: AuthRequest, res: Response): Promise<void> {
+  const { date, time, guests, location, includeInactive } = req.query
 
-  let query = 'SELECT * FROM tables WHERE is_active = true'
+  // Con fecha y hora se pregunta qué se puede reservar, y ahí una mesa inactiva
+  // no sale nunca, tampoco para un administrador.
+  const conInactivas = includeInactive === 'true' && req.user?.role === 'admin' && !(date && time)
+
+  let query = `SELECT * FROM tables WHERE ${conInactivas ? 'true' : 'is_active = true'}`
   const params: unknown[] = []
 
   if (location) {
