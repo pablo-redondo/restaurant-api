@@ -241,7 +241,11 @@ paths:
   /api/tables:
     get:
       summary: Listar mesas (con filtros de disponibilidad)
+      description: Ruta pública. El token es opcional y solo se usa para `includeInactive`.
       tags: [Mesas]
+      security:
+        - {}
+        - bearerAuth: []
       parameters:
         - in: query
           name: date
@@ -264,6 +268,15 @@ paths:
           schema:
             type: string
             enum: [interior, terraza]
+        - in: query
+          name: includeInactive
+          schema:
+            type: boolean
+            default: false
+          description: >-
+            Con `true` y un token de administrador, devuelve también las mesas
+            inactivas. Se ignora sin sesión, con un token de cliente, inválido o
+            caducado, y cuando se consulta disponibilidad con `date` y `time`.
       responses:
         "200":
           description: Lista de mesas

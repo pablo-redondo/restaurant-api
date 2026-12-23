@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { body, param, query } from 'express-validator'
 import { getTables, createTable, updateTable } from '../controllers/tables.controller.js'
-import { authenticate, requireAdmin } from '../middleware/auth.js'
+import { authenticate, optionalAuth, requireAdmin } from '../middleware/auth.js'
 import { validate } from '../middleware/validate.js'
 import { asyncHandler } from '../middleware/errorHandler.js'
 
@@ -9,6 +9,7 @@ const router = Router()
 
 router.get(
   '/',
+  optionalAuth,
   query('guests').optional().isInt({ min: 1 }).withMessage('guests debe ser un entero positivo'),
   query('location').optional().isIn(['interior', 'terraza']).withMessage('Ubicación inválida'),
   query('date').optional().isISO8601({ strict: true }).withMessage('Fecha inválida (YYYY-MM-DD)'),

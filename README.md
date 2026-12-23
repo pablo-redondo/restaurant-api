@@ -80,9 +80,11 @@ Base URL: `/api`. Los endpoints marcados con 🔒 requieren `Authorization: Bear
 
 | Método | Ruta | Descripción | Body / Query | Respuesta |
 |---|---|---|---|---|
-| GET | `/tables` | Lista mesas, con filtro de disponibilidad | Query: `date?, time?, guests?, location?` | `200 { tables[], total }` |
+| GET | `/tables` | Lista mesas, con filtro de disponibilidad | Query: `date?, time?, guests?, location?, includeInactive?` | `200 { tables[], total }` |
 | POST 🔒👑 | `/tables` | Crea una mesa | `{ number, capacity, location? }` | `201 { table }` |
 | PATCH 🔒👑 | `/tables/:id` | Actualiza una mesa | `{ capacity?, location?, is_active? }` | `200 { table }` |
+
+`GET /tables` es pública y solo devuelve mesas activas. Con `includeInactive=true` y un token de administrador devuelve también las inactivas, para poder reactivarlas desde el panel. Para cualquier otra petición el parámetro se ignora, sin error, y también cuando se consulta disponibilidad con `date` y `time`: una mesa inactiva no se puede reservar.
 
 ### Reservas
 
@@ -182,9 +184,10 @@ La suite principal usa un mock del pool de PostgreSQL y se centra en la **lógic
 - Detección de conflictos de disponibilidad (doble reserva en la misma mesa/fecha/hora).
 - Control de acceso por ownership (un cliente no puede ver/modificar reservas ajenas) y por rol (`admin`).
 - Reglas de reseñas: solo sobre reservas propias confirmadas, sin duplicados.
+- Mesas inactivas: solo las ve un administrador que las pide, nunca al consultar disponibilidad.
 - Validación de entrada (formatos de fecha/hora, rangos, campos requeridos).
 
-La de integración prueba lo que solo puede garantizar la base de datos: que de ocho reservas simultáneas de la misma mesa entra una, y que una mesa cancelada se puede volver a reservar.
+La de integración prueba lo que solo puede garantizar la base de datos: que de ocho reservas simultáneas de la misma mesa entra una, que una mesa cancelada se puede volver a reservar, y que una mesa desactivada sigue en el listado del administrador y desaparece del público.
 
 CI (`.github/workflows/ci.yml`) ejecuta `lint`, `build` (typecheck) y las dos suites en cada push y pull request.
 

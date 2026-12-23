@@ -86,6 +86,31 @@ it('un cliente no puede confirmar su propia reserva', async () => {
   await cambiar(admin, body.reservation.id, 'confirmed').expect(200)
 })
 
+it('una mesa desactivada solo la ve el administrador, que puede reactivarla', async () => {
+  const activar = (is_active: boolean) =>
+    request(app).patch('/api/tables/1').set('Authorization', `Bearer ${admin}`).send({ is_active }).expect(200)
+  const verMesa = async (query: object, token?: string) => {
+    const req = request(app).get('/api/tables').query(query)
+    const res = await (token ? req.set('Authorization', `Bearer ${token}`) : req).expect(200)
+    return res.body.tables.find((t: { id: number }) => t.id === 1)
+  }
+  const todas = { includeInactive: 'true' }
+
+  await activar(false)
+  try {
+    expect(await verMesa(todas, admin)).toMatchObject({ is_active: false })
+    expect(await verMesa({ ...todas, location: 'interior', guests: 1 }, admin)).toMatchObject({ is_active: false })
+    expect(await verMesa(todas, cliente)).toBeUndefined()
+    expect(await verMesa(todas)).toBeUndefined()
+    expect(await verMesa({ ...todas, date: FECHA, time: '21:00' }, admin)).toBeUndefined()
+    await reservar(admin).expect(404)
+  } finally {
+    await activar(true)
+  }
+
+  expect(await verMesa({})).toMatchObject({ is_active: true })
+})
+
 it('las migraciones se pueden repetir y arreglan una base de datos antigua', async () => {
   await pool.query('DROP TABLE migrations; DROP INDEX reservas_activas_por_mesa')
   await pool.query('ALTER TABLE reservations ADD CONSTRAINT no_overlap UNIQUE (table_id, date, time)')
