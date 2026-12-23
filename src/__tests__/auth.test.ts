@@ -134,3 +134,57 @@ describe('GET /api/auth/me', () => {
     expect(res.status).toBe(401)
   })
 })
+
+describe('PATCH /api/auth/password', () => {
+  const cambiar = (body: object, token: string | null = makeToken(1, 'admin')) => {
+    const r = request(app).patch('/api/auth/password')
+    if (token) r.set('Authorization', `Bearer ${token}`)
+    return r.send(body)
+  }
+  const usuario = (extra = {}) => ({ rows: [{ id: 1, email: 'jefe@test.com', password: '$vieja', role: 'admin', ...extra }] })
+  const NUEVA = 'una-clave-bien-larga'
+
+  beforeEach(() => {
+    mockQuery.mockReset()
+    mockCompare.mockReset()
+    ;(bcrypt as any).hash.mockResolvedValue('$hashed')
+  })
+
+  it('guarda el hash de la nueva, solo para quien la pide', async () => {
+    mockQuery.mockResolvedValueOnce(usuario()).mockResolvedValueOnce({ rowCount: 1 })
+    mockCompare.mockResolvedValueOnce(true)
+
+    const res = await cambiar({ current_password: 'vieja', new_password: NUEVA })
+
+    expect(res.status).toBe(200)
+    expect(mockQuery).toHaveBeenLastCalledWith('UPDATE users SET password = $1 WHERE id = $2', ['$hashed', 1])
+  })
+
+  it.each([
+    ['la actual no es correcta', usuario(), false, NUEVA, 400],
+    ['es la cuenta de la demo', usuario({ email: 'Admin@restaurant.com' }), true, NUEVA, 403],
+    ['un administrador pone menos de 12 caracteres', usuario(), true, 'corta-123', 422],
+    ['la nueva es igual que la actual', usuario({ role: 'customer' }), true, 'vieja1', 422],
+  ])('no cambia nada si %s', async (_caso, fila, coincide, nueva, estado) => {
+    mockQuery.mockResolvedValueOnce(fila)
+    mockCompare.mockResolvedValueOnce(coincide)
+
+    const res = await cambiar({ current_password: 'vieja1', new_password: nueva })
+
+    expect(res.status).toBe(estado)
+    expect(mockQuery).toHaveBeenCalledTimes(1)
+  })
+
+  it('un cliente puede usar menos de 12 caracteres', async () => {
+    mockQuery.mockResolvedValueOnce(usuario({ role: 'customer' })).mockResolvedValueOnce({ rowCount: 1 })
+    mockCompare.mockResolvedValueOnce(true)
+    expect((await cambiar({ current_password: 'vieja', new_password: 'nueva123' })).status).toBe(200)
+  })
+
+  it('exige sesión y datos válidos', async () => {
+    expect((await cambiar({ current_password: 'a', new_password: NUEVA }, null)).status).toBe(401)
+    expect((await cambiar({ new_password: NUEVA })).status).toBe(422)
+    expect((await cambiar({ current_password: 'a', new_password: 'x'.repeat(73) })).status).toBe(422)
+    expect(mockQuery).not.toHaveBeenCalled()
+  })
+})

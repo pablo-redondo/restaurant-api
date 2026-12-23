@@ -75,6 +75,7 @@ Base URL: `/api`. Los endpoints marcados con 🔒 requieren `Authorization: Bear
 | POST | `/auth/register` | Registra un usuario nuevo | `{ name, email, password }` | `201 { user, token }` |
 | POST | `/auth/login` | Inicia sesión | `{ email, password }` | `200 { user, token }` |
 | GET 🔒 | `/auth/me` | Datos del usuario autenticado | — | `200 { user }` |
+| PATCH 🔒 | `/auth/password` | Cambia la contraseña propia | `{ current_password, new_password }` | `200 { message }` |
 
 ### Mesas
 
