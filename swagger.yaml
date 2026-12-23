@@ -132,6 +132,7 @@ paths:
   /api/auth/register:
     post:
       summary: Registrar nuevo usuario
+      description: Límite de 10 peticiones cada 15 minutos por IP.
       tags: [Auth]
       requestBody:
         required: true
@@ -176,10 +177,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ValidationError"
+        "429":
+          description: Demasiadas peticiones (límite de 10 cada 15 minutos por IP)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/auth/login:
     post:
       summary: Iniciar sesión
+      description: Límite de 10 peticiones cada 15 minutos por IP.
       tags: [Auth]
       requestBody:
         required: true
@@ -214,6 +222,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          description: Demasiadas peticiones (límite de 10 cada 15 minutos por IP)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/auth/me:
     get:
@@ -244,6 +258,7 @@ paths:
       description: |
         Pide la contraseña actual. Un administrador necesita al menos 12 caracteres.
         La cuenta compartida de la demo (`DEMO_EMAIL`) no puede cambiarla.
+        Límite de 10 peticiones cada 15 minutos por IP.
       tags: [Auth]
       security:
         - bearerAuth: []
@@ -290,6 +305,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "422":
           description: Contraseña nueva no válida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Demasiadas peticiones (límite de 10 cada 15 minutos por IP)
           content:
             application/json:
               schema:

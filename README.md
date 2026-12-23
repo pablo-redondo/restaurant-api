@@ -32,7 +32,8 @@ API REST para la gestión de reservas de un restaurante: autenticación de usuar
 ## Arquitectura y decisiones de diseño
 
 - **Manejo de errores centralizado**: un middleware de error único (`errorHandler`) traduce excepciones de negocio (`AppError`) y códigos de error nativos de Postgres (`23505` duplicado, `23503` FK inválida) a respuestas HTTP consistentes, evitando `try/catch` repetido en cada controlador (patrón `asyncHandler`).
-- **Rate limiting diferenciado**: límite estricto en `/api/auth` (10 req/15min) para mitigar fuerza bruta sobre login/registro, y límite más permisivo en el resto de `/api` (100 req/min).
+- **Rate limiting diferenciado**: límite estricto (10 req/15min) solo en los endpoints sensibles a fuerza bruta — `POST /auth/register`, `POST /auth/login`, `PATCH /auth/password` — y límite más permisivo en el resto de `/api` (100 req/min). `GET /auth/me` usa el límite general, no el estricto: la web lo llama en cada carga con sesión activa y no debería agotar el cupo de los intentos de login.
+- **`trust proxy` configurado para un único salto** (`app.set('trust proxy', 1)`), acorde a que Fly Proxy es el único reverse proxy entre el cliente y la app. Sin esto, `express-rate-limit` identificaría a todos los visitantes por la IP del proxy (compartiendo un solo cupo) en vez de por la IP real de cada cliente.
 - **Cabeceras de seguridad** vía `helmet` y `CORS` configurable por entorno.
 - **Pool de conexiones a Postgres** (`pg.Pool`) en vez de conexiones por request, con listeners de `connect`/`error` para observabilidad básica.
 - **Health check** (`GET /health`) pensado para probes de liveness/readiness de un orquestador (Docker, Kubernetes, balanceadores).

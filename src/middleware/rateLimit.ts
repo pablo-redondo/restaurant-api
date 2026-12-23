@@ -1,7 +1,12 @@
 import rateLimit from 'express-rate-limit'
 
-const skip = () => process.env.NODE_ENV === 'test'
+// FORCE_RATE_LIMIT permite activar el límite real en los tests que lo necesitan,
+// sin afectar al resto de la suite (que corre con NODE_ENV=test y lo quiere desactivado).
+const skip = () => process.env.NODE_ENV === 'test' && process.env.FORCE_RATE_LIMIT !== '1'
 
+// Solo para los endpoints de autenticación sensibles a fuerza bruta (login, registro,
+// cambio de contraseña). GET /api/auth/me NO usa este limiter: la web lo llama en cada
+// carga con sesión activa y no debería competir por el mismo cupo que los intentos de login.
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
