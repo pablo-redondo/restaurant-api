@@ -8,6 +8,7 @@ API REST para la gestión de reservas de un restaurante: autenticación de usuar
 
 - [Stack técnico](#stack-técnico)
 - [Arquitectura y decisiones de diseño](#arquitectura-y-decisiones-de-diseño)
+- [Cómo lo hice](#cómo-lo-hice)
 - [Modelo de datos](#modelo-de-datos)
 - [Endpoints](#endpoints)
 - [Puesta en marcha](#puesta-en-marcha)
@@ -39,6 +40,14 @@ API REST para la gestión de reservas de un restaurante: autenticación de usuar
 - **Health check** (`GET /health`) pensado para probes de liveness/readiness de un orquestador (Docker, Kubernetes, balanceadores).
 - **Imagen Docker multi-stage**: build de TypeScript en una etapa, runtime final solo con `dist/` y dependencias de producción — imagen final más pequeña y sin toolchain de compilación.
 - **Autorización por rol** (`customer` / `admin`) a nivel de middleware, no de controlador, para que las reglas de acceso sean explícitas en las rutas.
+
+## Cómo lo hice
+
+Dirigiendo a una IA, Claude, que por eso figura como coautor en los commits.
+
+- **Lo que decidí yo.** Que las dobles reservas las impidiera la base de datos y no solo una comprobación previa, que los permisos se leyeran en las rutas y que solo pudiera opinar quien tuvo una reserva confirmada.
+- **Lo que hizo la IA.** Proponer soluciones y escribir la mayor parte del código.
+- **Cómo lo comprobé.** Reviso cada cambio: si no entiendo por qué está una línea, no se sube. Los [tests](#testing) se centran en lo que puede salir mal, y las reservas simultáneas se prueban contra un PostgreSQL de verdad: de ocho a la vez, solo entra una.
 
 ## Modelo de datos
 
